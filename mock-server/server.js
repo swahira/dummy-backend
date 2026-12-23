@@ -1,8 +1,10 @@
 const express = require('express');
+const https = require('https');
 const path = require('path');
 const fs = require('fs');
 const app = express();
 const PORT = process.env.PORT || 4000;
+const HTTPS_PORT = process.env.HTTPS_PORT || 4443;
 
 // Middleware
 // Accept JSON body for any Content-Type (Rumour's GraphQL handler may omit Content-Type header)
@@ -106,13 +108,27 @@ const spawnSubServer = (file) => {
 const wsProcess = spawnSubServer('ws_server.js');
 const grpcProcess = spawnSubServer('grpc_server.js');
 const mqttProcess = spawnSubServer('mqtt_server.js');
+const proxyProcess = spawnSubServer('proxy_server.js');
 
 process.on('exit', () => {
   wsProcess.kill();
   grpcProcess.kill();
   mqttProcess.kill();
+  proxyProcess.kill();
 });
 
 app.listen(PORT, () => {
   console.log(`\x1b[35m[MASTER]\x1b[0m Server initialized at http://localhost:${PORT}`);
 });
+
+const certKeyPath = path.join(__dirname, 'certs', 'localhost.key');
+const certCrtPath = path.join(__dirname, 'certs', 'localhost.crt');
+if (fs.existsSync(certKeyPath) && fs.existsSync(certCrtPath)) {
+  const httpsOptions = {
+    key: fs.readFileSync(certKeyPath),
+    cert: fs.readFileSync(certCrtPath),
+  };
+  https.createServer(httpsOptions, app).listen(HTTPS_PORT, () => {
+    console.log(`\x1b[35m[HTTPS]\x1b[0m Self-signed HTTPS server initialized at https://localhost:${HTTPS_PORT}`);
+  });
+}
